@@ -9,7 +9,6 @@ Runs as a system tray app — window hides on close, lives in the notification a
 import os
 import re
 import json
-import subprocess
 import gi
 
 gi.require_version("Gtk", "3.0")
@@ -65,6 +64,16 @@ window {
     background-color: #3a2a3e;
     border-radius: 4px;
 }
+.toggle-btn {
+    padding: 0 4px;
+    min-width: 0;
+    min-height: 0;
+    font-size: 10px;
+    color: #6c7086;
+}
+.toggle-btn:hover {
+    color: #cdd6f4;
+}
 progress, trough {
     min-height: 6px;
     border-radius: 3px;
@@ -103,6 +112,24 @@ button:hover {
     color: #585b70;
     font-style: italic;
 }
+.task-check {
+    font-size: 11px;
+    color: #585b70;
+    min-width: 16px;
+}
+.task-check-done {
+    font-size: 11px;
+    color: #a6e3a1;
+    min-width: 16px;
+}
+.task-label {
+    font-size: 12px;
+    color: #cdd6f4;
+}
+.task-label-done {
+    font-size: 12px;
+    color: #585b70;
+}
 """
 
 
@@ -138,8 +165,7 @@ def find_todo_file(project_dir):
 
 
 def parse_todo(filepath):
-    done = 0
-    total = 0
+    tasks = []
     try:
         with open(filepath, "r", encoding="utf-8", errors="ignore") as f:
             for line in f:
@@ -148,27 +174,31 @@ def parse_todo(filepath):
                 if not m:
                     continue
                 content = (m.group(1) or m.group(2)).strip()
-                total += 1
                 if re.fullmatch(r"~~.+~~", content):
-                    done += 1
+                    tasks.append({"text": content[2:-2], "done": True})
                 elif re.match(r"\[x\]\s+", content, re.IGNORECASE):
-                    done += 1
+                    text = re.sub(r"^\[x\]\s+", "", content, flags=re.IGNORECASE)
+                    tasks.append({"text": text, "done": True})
+                else:
+                    tasks.append({"text": content, "done": False})
     except Exception:
         pass
-    return done, total
+    done = sum(1 for t in tasks if t["done"])
+    return done, len(tasks), tasks
 
 
 def get_project_data(path):
     todo_file = find_todo_file(path)
     if todo_file:
-        done, total = parse_todo(todo_file)
+        done, total, tasks = parse_todo(todo_file)
     else:
-        done, total = 0, 0
+        done, total, tasks = 0, 0, []
     return {
         "name": os.path.basename(path),
         "path": path,
         "done": done,
         "total": total,
+        "tasks": tasks,
         "has_todo": todo_file is not None,
     }
 
@@ -187,8 +217,19 @@ class ProjectRow(Gtk.ListBoxRow):
     def __init__(self, project, on_remove):
         super().__init__()
         self.project = project
+        self._expanded = False
+        self._revealer = None
+        self._toggle_btn = None
         self.get_style_context().add_class("project-row")
         self._build(on_remove)
+
+    def toggle_tasks(self):
+        if self._revealer is None:
+            return
+        self._expanded = not self._expanded
+        self._revealer.set_reveal_child(self._expanded)
+        if self._toggle_btn:
+            self._toggle_btn.set_label("▼" if self._expanded else "▶")
 
     def _build(self, on_remove):
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
@@ -197,6 +238,14 @@ class ProjectRow(Gtk.ListBoxRow):
         top = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=4)
         box.pack_start(top, False, False, 0)
 
+        p = self.project
+        if p.get("tasks"):
+            self._toggle_btn = Gtk.Button(label="▶")
+            self._toggle_btn.get_style_context().add_class("toggle-btn")
+            self._toggle_btn.set_tooltip_text("Show / hide tasks")
+            self._toggle_btn.connect("clicked", lambda _: self.toggle_tasks())
+            top.pack_start(self._toggle_btn, False, False, 0)
+
         name = Gtk.Label(label=self.project["name"])
         name.get_style_context().add_class("project-name")
         name.set_halign(Gtk.Align.START)
@@ -204,7 +253,6 @@ class ProjectRow(Gtk.ListBoxRow):
         name.set_ellipsize(Pango.EllipsizeMode.END)
         top.pack_start(name, True, True, 0)
 
-        p = self.project
         if p["has_todo"] and p["total"] > 0:
             pct = int(p["done"] / p["total"] * 100)
             count = Gtk.Label(label=f'{p["done"]}/{p["total"]}  {pct}%')
@@ -212,7 +260,6 @@ class ProjectRow(Gtk.ListBoxRow):
             count.set_halign(Gtk.Align.END)
             top.pack_start(count, False, False, 0)
 
-        # Remove button (×)
         rm_btn = Gtk.Button(label="×")
         rm_btn.get_style_context().add_class("remove-btn")
         rm_btn.set_tooltip_text("Remove from list")
@@ -241,6 +288,39 @@ class ProjectRow(Gtk.ListBoxRow):
             note.get_style_context().add_class("no-todo")
             note.set_halign(Gtk.Align.START)
             box.pack_start(note, False, False, 0)
+
+        if p.get("tasks"):
+            self._revealer = Gtk.Revealer()
+            self._revealer.set_transition_type(Gtk.RevealerTransitionType.SLIDE_DOWN)
+            self._revealer.set_transition_duration(150)
+            self._revealer.set_reveal_child(False)
+
+            task_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+            task_box.set_margin_top(6)
+            task_box.set_margin_start(4)
+
+            for task in p["tasks"]:
+                row_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+
+                check = Gtk.Label(label="✓" if task["done"] else "○")
+                check.get_style_context().add_class(
+                    "task-check-done" if task["done"] else "task-check"
+                )
+                row_box.pack_start(check, False, False, 0)
+
+                lbl = Gtk.Label(label=task["text"])
+                lbl.set_halign(Gtk.Align.START)
+                lbl.set_hexpand(True)
+                lbl.set_ellipsize(Pango.EllipsizeMode.END)
+                lbl.get_style_context().add_class(
+                    "task-label-done" if task["done"] else "task-label"
+                )
+                row_box.pack_start(lbl, True, True, 0)
+
+                task_box.pack_start(row_box, False, False, 0)
+
+            self._revealer.add(task_box)
+            box.pack_start(self._revealer, False, False, 0)
 
 
 class ProjectsApp:
@@ -444,10 +524,7 @@ class ProjectsApp:
 
     def _open_project(self, listbox, row):
         if isinstance(row, ProjectRow):
-            try:
-                subprocess.Popen(["xdg-open", row.project["path"]])
-            except Exception:
-                pass
+            row.toggle_tasks()
 
     def run(self):
         self.window.show_all()
