@@ -1,7 +1,7 @@
 [Desktop Entry]
 Name=Projects Progress
 Comment=Track todo progress across project folders
-Exec=python3 /home/masterdarius/projects/python_projects/projects-progress/projects_progress.py
+Exec=python3 /path/to/projects_progress.py
 Icon=utilities-system-monitor
 Terminal=false
 Type=Application
