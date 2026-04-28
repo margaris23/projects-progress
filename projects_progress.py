@@ -498,6 +498,19 @@ class ProjectsApp:
         return True
 
     def _remove_project(self, path):
+        name = os.path.basename(path)
+        dialog = Gtk.MessageDialog(
+            transient_for=self.window,
+            modal=True,
+            message_type=Gtk.MessageType.WARNING,
+            buttons=Gtk.ButtonsType.YES_NO,
+            text=f'Remove "{name}" from tracking?',
+        )
+        dialog.format_secondary_text(path)
+        response = dialog.run()
+        dialog.destroy()
+        if response != Gtk.ResponseType.YES:
+            return
         self.config["projects"] = [
             p for p in self.config["projects"] if p != path
         ]
