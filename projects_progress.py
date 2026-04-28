@@ -9,6 +9,7 @@ Runs as a system tray app — window hides on close, lives in the notification a
 import os
 import re
 import json
+import subprocess
 import gi
 
 gi.require_version("Gtk", "3.0")
@@ -62,6 +63,17 @@ window {
 .remove-btn:hover {
     color: #f38ba8;
     background-color: #3a2a3e;
+    border-radius: 4px;
+}
+.open-btn {
+    padding: 0 2px;
+    min-width: 0;
+    min-height: 0;
+    color: #585b70;
+}
+.open-btn:hover {
+    color: #89b4fa;
+    background-color: #2a3a5e;
     border-radius: 4px;
 }
 .toggle-btn {
@@ -265,6 +277,18 @@ class ProjectRow(Gtk.ListBoxRow):
         rm_btn.set_tooltip_text("Remove from list")
         rm_btn.connect("clicked", lambda _: on_remove(self.project["path"]))
         top.pack_end(rm_btn, False, False, 0)
+
+        open_btn = Gtk.Button()
+        open_btn.set_image(
+            Gtk.Image.new_from_icon_name("folder-open-symbolic", Gtk.IconSize.MENU)
+        )
+        open_btn.get_style_context().add_class("open-btn")
+        open_btn.set_tooltip_text("Open folder")
+        open_btn.connect(
+            "clicked",
+            lambda _, path=self.project["path"]: subprocess.Popen(["xdg-open", path]),
+        )
+        top.pack_end(open_btn, False, False, 0)
 
         if p["has_todo"] and p["total"] > 0:
             bar = Gtk.ProgressBar()
