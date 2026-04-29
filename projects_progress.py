@@ -41,16 +41,16 @@ window {
     background-color: #313150;
 }
 .project-name {
-    font-size: 14px;
+    font-size: 17px;
     font-weight: bold;
     color: #cdd6f4;
 }
 .project-count {
-    font-size: 11px;
+    font-size: 14px;
     color: #a6adc8;
 }
 .no-todo {
-    font-size: 11px;
+    font-size: 13px;
     color: #585b70;
     font-style: italic;
 }
@@ -80,7 +80,7 @@ window {
     padding: 0 4px;
     min-width: 0;
     min-height: 0;
-    font-size: 10px;
+    font-size: 13px;
     color: #6c7086;
 }
 .toggle-btn:hover {
@@ -125,21 +125,21 @@ button:hover {
     font-style: italic;
 }
 .task-check {
-    font-size: 11px;
+    font-size: 14px;
     color: #585b70;
     min-width: 16px;
 }
 .task-check-done {
-    font-size: 11px;
+    font-size: 14px;
     color: #a6e3a1;
     min-width: 16px;
 }
 .task-label {
-    font-size: 12px;
+    font-size: 15px;
     color: #cdd6f4;
 }
 .task-label-done {
-    font-size: 12px;
+    font-size: 15px;
     color: #585b70;
 }
 """
@@ -359,7 +359,7 @@ class ProjectsApp:
 
     def _build_window(self):
         self.window = Gtk.Window(title="Projects Progress")
-        self.window.set_default_size(440, 580)
+        self.window.set_default_size(600, 580)
         self.window.set_resizable(True)
         self.window.connect("delete-event", self._on_window_close)
 
